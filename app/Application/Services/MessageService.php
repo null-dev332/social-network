@@ -2,19 +2,17 @@
 
 namespace App\Application\Services;
 
+use App\Application\Contracts\MessageRepositoryInterface;
+use App\Application\Events\MessageSent;
 use App\Domain\Models\Message;
 use App\Domain\Models\User;
-use App\Events\MessageSent;
-use App\Infrastructure\Repositories\MessageRepositoryInterface;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class MessageService
 {
-    public function __construct(private MessageRepositoryInterface $messages)
-    {
-    }
+    public function __construct(private MessageRepositoryInterface $messages) {}
 
     public function unreadCount(User $user): int
     {
@@ -80,7 +78,7 @@ class MessageService
 
         // if reverb is not running the message is still saved
         try {
-            broadcast(new MessageSent($message));
+            broadcast(new MessageSent($this->messages->forEditing($message)));
         } catch (Throwable $e) {
             Log::channel('social')->warning('Message broadcast failed', [
                 'message_id' => $message->id,
@@ -101,6 +99,8 @@ class MessageService
 
     public function adminEditData(Message $message): array
     {
+        $message = $this->messages->forEditing($message);
+
         return [
             'id' => $message->id,
             'content' => $message->content,

@@ -2,11 +2,17 @@
 
 namespace App\Infrastructure\Repositories;
 
+use App\Application\Contracts\MessageRepositoryInterface;
 use App\Domain\Models\Message;
 use App\Domain\Models\User;
 
 class MessageRepository extends BaseRepository implements MessageRepositoryInterface
 {
+    public function forEditing(Message $item): Message
+    {
+        return $item->loadMissing('sender:id,name', 'receiver:id,name');
+    }
+
     protected function modelClass(): string
     {
         return Message::class;

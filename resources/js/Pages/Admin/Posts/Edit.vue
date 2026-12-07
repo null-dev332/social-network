@@ -1,64 +1,47 @@
 <script setup>
+import { ref } from 'vue';
+import { Link, useForm } from '@inertiajs/vue3';
+import AdminLayout from '@/Layouts/AdminLayout.vue';
 import InputError from '@/Components/InputError.vue';
 import PrimaryButton from '@/Components/PrimaryButton.vue';
-import AdminLayout from '@/Layouts/AdminLayout.vue';
-import { Link, useForm } from '@inertiajs/vue3';
-
-const props = defineProps({
-    post: Object,
-});
-
-const form = useForm({
-    content: props.post.content,
-    image: null,
-    remove_image: false,
-    _method: 'put',
-});
-
-function pickImage(event) {
-    form.image = event.target.files[0] || null;
+import { showPhotoPreview } from '@/photo-preview.js';
+const props = defineProps({ post: Object });
+const preview = ref(null);
+const form = useForm({ content: props.post.content, image: null, remove_image: false, _method: "put" });
+function x(n) {
+    form.image = n.target.files[0] || null;
+    form.remove_image = false;
+    showPhotoPreview(form.image, form, preview);
 }
-
-function submit() {
-    form.post(route('admin.posts.update', props.post.id), {
-        forceFormData: true,
-    });
+function b() {
+    form.post(route("admin.posts.update", props.post.id), { forceFormData: true });
 }
 </script>
 
 <template>
-    <AdminLayout title="Edit post">
-        <form class="card max-w-xl space-y-4 p-6" @submit.prevent="submit">
-            <p v-if="post.author" class="text-sm text-neutral-500">
-                Posted by <span class="font-semibold text-neutral-900">{{ post.author }}</span>
-            </p>
-
-            <div>
-                <textarea v-model="form.content" rows="5" maxlength="2000" class="input resize-none" />
-                <InputError class="mt-1" :message="form.errors.content" />
-            </div>
-
-            <img
-                v-if="post.image && !form.remove_image"
-                :src="'/storage/' + post.image"
-                alt=""
-                class="max-h-64 rounded-lg"
-            />
-
-            <label v-if="post.image" class="flex items-center gap-2 text-sm">
-                <input v-model="form.remove_image" type="checkbox" class="rounded border-neutral-300 text-primary focus:ring-primary" />
-                Remove photo
-            </label>
-
-            <div>
-                <input type="file" accept="image/*" class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-neutral-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold" @change="pickImage" />
-                <InputError class="mt-1" :message="form.errors.image" />
-            </div>
-
-            <div class="flex items-center gap-4">
-                <PrimaryButton :disabled="form.processing">Save</PrimaryButton>
-                <Link :href="route('admin.posts.index')" class="text-sm text-neutral-500 hover:text-neutral-900">Cancel</Link>
-            </div>
-        </form>
-    </AdminLayout>
+<AdminLayout title="Edit post">
+  <form class="card max-w-xl space-y-4 p-6" @submit.prevent="b">
+    <p v-if="post.author" class="text-sm text-neutral-500">
+       Posted by 
+      <span class="font-semibold text-neutral-900">{{ post.author }}</span>
+    </p>
+    <div>
+      <textarea class="input resize-none" rows="5" maxlength="2000" v-model="form.content"></textarea>
+      <InputError class="mt-1" :message="form.errors.content" />
+    </div>
+    <img v-if="(preview || post.image) &amp;&amp; !form.remove_image" class="max-h-64 rounded-lg" :src="preview || &quot;/storage/&quot; + post.image" alt="" />
+    <label v-if="post.image" class="flex items-center gap-2 text-sm">
+      <input class="rounded border-neutral-300 text-primary focus:ring-primary" type="checkbox" v-model="form.remove_image" />
+       Remove photo 
+    </label>
+    <div>
+      <input class="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-neutral-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold" type="file" accept="image/*,.heic,.heif" @change="x" />
+      <InputError class="mt-1" :message="form.errors.image" />
+    </div>
+    <div class="flex items-center gap-4">
+      <PrimaryButton :disabled="form.processing">Save</PrimaryButton>
+      <Link class="text-sm text-neutral-500 hover:text-neutral-900" :href="route(&quot;admin.posts.index&quot;)">Cancel</Link>
+    </div>
+  </form>
+</AdminLayout>
 </template>

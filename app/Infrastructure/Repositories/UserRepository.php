@@ -2,14 +2,25 @@
 
 namespace App\Infrastructure\Repositories;
 
+use App\Application\Contracts\UserRepositoryInterface;
 use App\Domain\Models\User;
 use Illuminate\Support\Str;
 
 class UserRepository extends BaseRepository implements UserRepositoryInterface
 {
+    public function options(): array
+    {
+        return $this->model->newQuery()->orderBy('name')->pluck('name', 'id')->all();
+    }
+
     protected function modelClass(): string
     {
         return User::class;
+    }
+
+    public function postImages(User $user): array
+    {
+        return $user->posts()->whereNotNull('image')->pluck('image')->all();
     }
 
     public function search(?string $term)
@@ -59,12 +70,13 @@ class UserRepository extends BaseRepository implements UserRepositoryInterface
         $followingIds = $user->following()->pluck('users.id');
 
         return $this->model->newQuery()
+            ->select('id', 'name')
             ->where('id', '!=', $user->id)
             ->whereNotIn('id', $followingIds)
             ->withCount('followers')
             ->orderByDesc('followers_count')
             ->orderBy('name')
             ->limit($limit)
-            ->get(['id', 'name']);
+            ->get();
     }
 }

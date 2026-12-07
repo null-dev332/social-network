@@ -2,6 +2,7 @@
 
 namespace App\Infrastructure\Repositories;
 
+use App\Application\Contracts\FollowRepositoryInterface;
 use App\Domain\Models\Follow;
 
 class FollowRepository extends BaseRepository implements FollowRepositoryInterface

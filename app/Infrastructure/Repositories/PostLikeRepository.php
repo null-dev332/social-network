@@ -2,6 +2,7 @@
 
 namespace App\Infrastructure\Repositories;
 
+use App\Application\Contracts\PostLikeRepositoryInterface;
 use App\Domain\Models\PostLike;
 
 class PostLikeRepository extends BaseRepository implements PostLikeRepositoryInterface

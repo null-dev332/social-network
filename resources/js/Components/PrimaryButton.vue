@@ -1,5 +1,5 @@
 <template>
-    <button class="btn-primary">
-        <slot />
-    </button>
+<button class="btn-primary">
+  <slot></slot>
+</button>
 </template>

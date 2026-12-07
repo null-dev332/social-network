@@ -1,0 +1,1 @@
+import{_ as o}from"./_plugin-vue_export-helper-DlAUqK2U.js";import{o as n,d as c}from"./app-DdoEAIRh.js";const e={},t={class:"font-logo leading-none tracking-wide"};function r(s,a){return n(),c("span",t,"SocSit")}const p=o(e,[["render",r]]);export{p as A};

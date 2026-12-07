@@ -1,76 +1,63 @@
 # SocSit
 
-A small social network. Laravel 13, Vue 3, Inertia, Tailwind, Breeze, Eloquent, MySQL (SQLite works too for local development).
+Školní sociální síť v Laravelu 13. Uživatel publikuje příspěvky s fotkou, sleduje další účty, komentuje, dává lajky a posílá soukromé zprávy. Na hlavní stránce vidí své příspěvky a příspěvky sledovaných účtů. Manager moderuje příspěvky a komentáře. Admin navíc spravuje uživatele, sledování, lajky a zprávy na `/admin`. Formulář pro správu uživatele dovoluje upravit jméno, e-mail, roli a bio.
 
-## Getting started
+## Lokální spuštění
 
-You need PHP 8.3, Composer, Node and npm.
+Projekt vyžaduje PHP 8.3+ s PDO SQLite a Composer. Ve složce s připraveným souborem `.env`, databází a složkou `vendor` stačí spustit:
 
-```
-composer install
-copy .env.example .env
-php artisan key:generate
-php artisan migrate --seed
-php artisan storage:link
-npm install
-npm run dev
+```sh
 php artisan serve
-php artisan reverb:start
 ```
 
-Messages are sent over a websocket (Laravel Reverb, port 8080), so an open conversation updates by itself without refreshing the page. Without `reverb:start` the message is still saved, but the other person only sees it after a refresh.
+Docker obraz obsahuje optimalizátory fotek i potřebné limity PHP. Sestavení a spuštění z kořene projektu:
 
-The default database is SQLite (`database/database.sqlite`), so the app runs without a database server. For MySQL 8 change `.env`:
-
-```
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=social_network
-DB_USERNAME=root
-DB_PASSWORD=
+```sh
+docker build -t socsit-photos:8.3 docker
+docker run --rm -p 127.0.0.1:8000:8000 -v "$PWD:/app" -w /app socsit-photos:8.3 php artisan serve --host=0.0.0.0
 ```
 
-Password reset emails are written to the log (`MAIL_MAILER=log`).
+Při provozu bez Dockeru nastav PHP podle `docker/uploads.ini` a zpřístupni příkazy `jpegtran`, `optipng` a `gifsicle`. Případná reverzní proxy musí povolit alespoň 56 MiB na požadavek.
 
-## Accounts after seeding
+Příspěvek přijímá fotku do 50 MiB. Fotky HEIC/HEIF převede ImageMagick s dekodérem libheif do WebP s bezeztrátovým kódováním, pro náhled před zveřejněním vytvoří zmenšenou kopii. Server se pokusí bezeztrátově optimalizovat JPEG, PNG a GIF nebo převést BMP na PNG. Menší výsledek uloží ve stejném rozlišení. WebP, snímky nad 50 megapixelů a soubory, u kterých optimalizace nepřinese úsporu nebo překročí 15 sekund, se uloží v původní podobě.
 
-The password for all of them is `password`.
+Aplikace běží na http://127.0.0.1:8000. Pro živé zprávy spusť ve druhém terminálu `php artisan reverb:start`. Předpřipravený klient očekává Reverb na 127.0.0.1:8080. Bez WebSocketu se zprávy ukládají a objeví se po obnovení stránky.
 
-| Email | Role |
+Při nové instalaci spusť `composer install`, zkopíruj `.env.example` do `.env`, nastav vlastní `REVERB_APP_SECRET` a spusť `php artisan key:generate`. Pokud chybí databáze, vytvoř prázdný soubor `database/database.sqlite` a spusť `php artisan migrate --seed`. Pro existující databázi použij `php artisan migrate`. Obrázky zpřístupní příkaz `php artisan storage:link`, pokud už v public není odkaz storage.
+
+Vzhled dodává sestavený Vue frontend v `public/build`. Zdroje Vue komponent jsou v `resources/js`. Běžné spuštění používá manifest a nevyžaduje Node ani vývojový server Vite. Nové editační formuláře vazeb jsou v `resources/views/admin`.
+
+Demo účty vytvořené seederem mají heslo `password`: `admin@example.com`, `manager@example.com`, `jan@example.com`, `petra@example.com` a `tomas@example.com`.
+
+## Architektura
+
+| Vrstva | Odpovědnost |
 | --- | --- |
-| admin@example.com | admin |
-| manager@example.com | manager |
-| jan@example.com | user |
-| petra@example.com | user |
-| tomas@example.com | user |
+| Presentation | V `app/Presentation` jsou controllery, HTTP middleware a validace včetně pravidla CleanText. Controller přijme požadavek, předá operaci službě a vrátí pohled, Inertia odpověď nebo přesměrování. Routy jsou v `routes`. |
+| Application | `app/Application/Services` obsahuje operace s účty, přihlášením, příspěvky, komentáři a zprávami. Databázové operace zadává přes rozhraní v `app/Application/Contracts`. |
+| Domain | `app/Domain/Models` obsahuje entity a vztahy. Jde o Laravel Eloquent modely. Pravidla oprávnění k objektům jsou v `app/Domain/Policies`. |
+| Infrastructure | `app/Infrastructure/Repositories` implementuje rozhraní pomocí Eloquentu. RepositoryServiceProvider registruje vazby v Laravel kontejneru. |
 
-The seeder copies the demo photos from `database/seeders/photos` to `storage/app/public/posts`. The photos are from [Unsplash](https://unsplash.com) (free to use).
+Například přidání komentáře vede z routy přes StoreCommentRequest a CommentController do CommentService. Služba určí autora a příspěvek, zavolá CommentRepositoryInterface a implementace uloží komentář. Feed, hledání i výpisy pro administraci používají stejný směr závislostí.
 
-## Features
+## Databázový návrh
 
-- feed with posts from people you follow, posts can have a photo
-- likes (also by double clicking a photo) and comments
-- profiles with a post grid, following
-- private messages in real time
-- searching for people
-- admin section
+Schéma určují code-first migrace v `database/migrations`. Cizí klíče propojují šest entit.
 
-## Layers
+| Entita | Vazby a účel |
+| --- | --- |
+| User | Profil, přihlašovací údaje a role. |
+| Post | Příspěvek s textem a volitelnou fotkou. `user_id` odkazuje na autora. |
+| Comment | Text komentáře, autor v `user_id`, příspěvek v `post_id`. |
+| PostLike | Vazba uživatele a příspěvku. Dvojice je unikátní. |
+| Follow | Sledování mezi dvěma účty. Dvojice `follower_id` a `followed_id` je unikátní. |
+| Message | Soukromá zpráva mezi `sender_id` a `receiver_id`. `read_at` označuje okamžik přečtení. |
 
-- Presentation: `app/Http` (controllers, requests, policies) and `resources/js` (Vue)
-- Application: `app/Application/Services`
-- Infrastructure: `app/Infrastructure/Repositories`
-- Domain: `app/Domain/Models`
+## Kontroly
 
-A controller calls a service and the service calls a repository, so there is no database code in the controllers. `RepositoryInterface` and `BaseRepository` are the generic part, the specific repositories add the feed, search, following and conversations.
-
-The admin section is at `/admin`. An admin can see everything and change roles, but not the password hash. A manager can moderate posts and comments, but not users or messages.
-
-The custom validation rule is `App\Rules\CleanText` (used for posts, comments, messages and bio). Logging goes through Monolog into `storage/logs/social.log`, channel `social`.
-
-Tests are in the `tests` folder (PHPUnit):
-
-```
+```sh
+vendor/bin/deptrac analyse
 php artisan test
 ```
+
+Pravidla v `deptrac.php` zakazují závislosti Presentation na Infrastructure i přímé použití rozhraní repozitářů v Presentation. Application může používat rozhraní a Domain. Testy běží nad samostatnou SQLite databází v paměti.

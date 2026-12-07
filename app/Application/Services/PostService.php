@@ -2,19 +2,26 @@
 
 namespace App\Application\Services;
 
+use App\Application\Contracts\PostImageStorage;
+use App\Application\Contracts\PostLikeRepositoryInterface;
+use App\Application\Contracts\PostRepositoryInterface;
+use App\Application\Contracts\UserRepositoryInterface;
 use App\Domain\Models\Post;
 use App\Domain\Models\User;
-use App\Infrastructure\Repositories\PostLikeRepositoryInterface;
-use App\Infrastructure\Repositories\PostRepositoryInterface;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Storage;
 
 class PostService
 {
     public function __construct(
+        private PostImageStorage $images,
+        private UserRepositoryInterface $users,
         private PostRepositoryInterface $posts,
         private PostLikeRepositoryInterface $likes,
-    ) {
+    ) {}
+
+    public function heifPreview(UploadedFile $image): string
+    {
+        return $this->images->heifPreview($image);
     }
 
     public function feed(User $user)
@@ -44,6 +51,8 @@ class PostService
 
     public function adminEditData(Post $post): array
     {
+        $post = $this->posts->forEditing($post);
+
         return [
             'id' => $post->id,
             'content' => $post->content,
@@ -54,45 +63,51 @@ class PostService
 
     public function create(User $user, array $data, ?UploadedFile $image = null): Post
     {
-        $path = null;
-
-        if ($image) {
-            $path = $image->store('posts', 'public');
+        $path = $image ? $this->images->store($image) : null;
+        try {
+            return $this->posts->create([
+                'user_id' => $user->id,
+                'content' => $data['content'],
+                'image' => $path,
+            ]);
+        } catch (\Throwable $exception) {
+            if ($path !== null) {
+                $this->images->delete($path);
+            }
+            throw $exception;
         }
-
-        return $this->posts->create([
-            'user_id' => $user->id,
-            'content' => $data['content'],
-            'image' => $path,
-        ]);
     }
 
     public function update(Post $post, array $data, ?UploadedFile $image = null): Post
     {
-        $payload = [
-            'content' => $data['content'],
-        ];
-
-        if ($image) {
-            if ($post->image) {
-                Storage::disk('public')->delete($post->image);
-            }
-            $payload['image'] = $image->store('posts', 'public');
-        } elseif (! empty($data['remove_image']) && $post->image) {
-            Storage::disk('public')->delete($post->image);
-            $payload['image'] = null;
+        $payload = ['content' => $data['content']];
+        $path = $image ? $this->images->store($image) : null;
+        if ($image || ! empty($data['remove_image'])) {
+            $payload['image'] = $path;
         }
 
-        return $this->posts->update($post->id, $payload);
+        try {
+            $updated = $this->posts->update($post->id, $payload);
+        } catch (\Throwable $exception) {
+            if ($path !== null) {
+                $this->images->delete($path);
+            }
+            throw $exception;
+        }
+
+        if ($post->image && array_key_exists('image', $payload)) {
+            $this->images->delete($post->image);
+        }
+
+        return $updated;
     }
 
     public function delete(Post $post): void
     {
-        if ($post->image) {
-            Storage::disk('public')->delete($post->image);
-        }
-
         $this->posts->delete($post->id);
+        if ($post->image) {
+            $this->images->delete($post->image);
+        }
     }
 
     public function toggleLike(Post $post, User $user): bool
@@ -103,6 +118,19 @@ class PostService
     public function likesPage()
     {
         return $this->likes->paginate(20);
+    }
+
+    public function likeOptions(): array
+    {
+        return [
+            'users' => $this->users->options(),
+            'posts' => $this->posts->options(),
+        ];
+    }
+
+    public function updateLike(int $id, array $data): void
+    {
+        $this->likes->update($id, $data);
     }
 
     public function deleteLike(int|string $id): void

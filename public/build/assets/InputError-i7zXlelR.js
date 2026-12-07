@@ -1,0 +1,1 @@
+import{g as t,E as s,o as a,d as r,t as o}from"./app-DdoEAIRh.js";const m={__name:"InputError",props:{message:{type:String}},setup(e){return(c,n)=>t((a(),r("p",{class:"text-xs text-red-500"},o(e.message),513)),[[s,e.message]])}};export{m as _};

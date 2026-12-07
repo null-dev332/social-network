@@ -11,23 +11,24 @@
         @apply block w-full rounded-md border-neutral-300 bg-neutral-50 text-sm placeholder:text-neutral-400 focus:border-neutral-400 focus:bg-white focus:ring-0;
     }
 
-    .btn {
+    .btn-primary,
+    .btn-secondary,
+    .btn-danger {
         @apply inline-flex items-center justify-center rounded-lg px-4 py-1.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
     }
 
     .btn-primary {
-        @apply btn bg-primary text-white hover:bg-primary-dark;
+        @apply bg-primary text-white hover:bg-primary-dark;
     }
 
     .btn-secondary {
-        @apply btn bg-neutral-100 text-neutral-900 hover:bg-neutral-200;
+        @apply bg-neutral-100 text-neutral-900 hover:bg-neutral-200;
     }
 
     .btn-danger {
-        @apply btn bg-red-500 text-white hover:bg-red-600;
+        @apply bg-red-500 text-white hover:bg-red-600;
     }
 
-    /* tables in the admin section */
     .data-table {
         @apply min-w-full text-left text-sm;
     }

@@ -1,0 +1,1 @@
+import{_ as o}from"./_plugin-vue_export-helper-DlAUqK2U.js";import{o as r,d as e,x as s}from"./app-DdoEAIRh.js";const n={},c={class:"btn-primary"};function a(t,_){return r(),e("button",c,[s(t.$slots,"default")])}const i=o(n,[["render",a]]);export{i as P};

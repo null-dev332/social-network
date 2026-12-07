@@ -2,16 +2,14 @@
 
 namespace App\Application\Services;
 
+use App\Application\Contracts\CommentRepositoryInterface;
 use App\Domain\Models\Comment;
 use App\Domain\Models\Post;
 use App\Domain\Models\User;
-use App\Infrastructure\Repositories\CommentRepositoryInterface;
 
 class CommentService
 {
-    public function __construct(private CommentRepositoryInterface $comments)
-    {
-    }
+    public function __construct(private CommentRepositoryInterface $comments) {}
 
     public function create(User $user, Post $post, string $content): Comment
     {
@@ -36,6 +34,8 @@ class CommentService
 
     public function adminEditData(Comment $comment): array
     {
+        $comment = $this->comments->forEditing($comment);
+
         return [
             'id' => $comment->id,
             'content' => $comment->content,

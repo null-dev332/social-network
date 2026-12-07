@@ -2,6 +2,7 @@
 
 namespace App\Infrastructure\Repositories;
 
+use App\Application\Contracts\RepositoryInterface;
 use Illuminate\Database\Eloquent\Model;
 
 /**

@@ -1,14 +1,9 @@
 <script setup>
-defineProps({
-    type: {
-        type: String,
-        default: 'button',
-    },
-});
+defineProps({ type: { type: String, default: "button" } });
 </script>
 
 <template>
-    <button :type="type" class="btn-secondary">
-        <slot />
-    </button>
+<button class="btn-secondary" :type="type">
+  <slot></slot>
+</button>
 </template>

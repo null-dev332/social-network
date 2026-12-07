@@ -2,19 +2,19 @@
 
 namespace App\Application\Services;
 
+use App\Application\Contracts\FollowRepositoryInterface;
+use App\Application\Contracts\PostImageStorage;
+use App\Application\Contracts\UserRepositoryInterface;
 use App\Domain\Models\User;
-use App\Infrastructure\Repositories\FollowRepositoryInterface;
-use App\Infrastructure\Repositories\UserRepositoryInterface;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class UserService
 {
     public function __construct(
+        private PostImageStorage $images,
         private UserRepositoryInterface $users,
         private FollowRepositoryInterface $follows,
-    ) {
-    }
+    ) {}
 
     public function register(array $data): User
     {
@@ -57,15 +57,22 @@ class UserService
         $this->users->resetPassword($user, $password);
     }
 
-    public function deleteAccount(User $user): void
+    public function deleteByAdmin(User $admin, User $user): void
     {
-        foreach ($user->posts as $post) {
-            if ($post->image) {
-                Storage::disk('public')->delete($post->image);
-            }
+        if ($admin->is($user)) {
+            throw ValidationException::withMessages(['user' => 'You can delete your own account in Settings.']);
         }
 
+        $this->deleteAccount($user);
+    }
+
+    public function deleteAccount(User $user): void
+    {
+        $photos = $this->users->postImages($user);
         $this->users->delete($user->id);
+        foreach ($photos as $path) {
+            $this->images->delete($path);
+        }
     }
 
     public function search(?string $term)
@@ -142,6 +149,18 @@ class UserService
     public function followsPage()
     {
         return $this->follows->paginate(20);
+    }
+
+    public function followOptions(): array
+    {
+        return [
+            'users' => $this->users->options(),
+        ];
+    }
+
+    public function updateFollow(int $id, array $data): void
+    {
+        $this->follows->update($id, $data);
     }
 
     public function deleteFollow(int|string $id): void

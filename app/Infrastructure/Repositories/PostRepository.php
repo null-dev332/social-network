@@ -2,12 +2,23 @@
 
 namespace App\Infrastructure\Repositories;
 
+use App\Application\Contracts\PostRepositoryInterface;
 use App\Domain\Models\Post;
 use App\Domain\Models\PostLike;
 use App\Domain\Models\User;
 
 class PostRepository extends BaseRepository implements PostRepositoryInterface
 {
+    public function options(): array
+    {
+        return $this->model->newQuery()->orderBy('content')->pluck('content', 'id')->all();
+    }
+
+    public function forEditing(Post $item): Post
+    {
+        return $item->loadMissing('user:id,name');
+    }
+
     protected function modelClass(): string
     {
         return Post::class;
